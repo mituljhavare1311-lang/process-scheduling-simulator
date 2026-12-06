@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OS Process Schedule Simulator</title>
+<meta name="description" content="Process scheduling simulator for the First Come First Served (FCFS) CPU scheduling algorithm, with Gantt chart and animated simulation.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f6fb;--card:#fff;--ink:#1c2b3a;--mute:#6b7a8c;--head:#1f3a5f;--line:#d9e0ea;--blue:#2e86de;--green:#27ae60;--red:#e74c3c;--orange:#e67e22;--idle:#bdc3c7;--input:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a24;--card:#1b2634;--ink:#e6edf5;--mute:#93a3b5;--head:#16304f;--line:#2c3a4d;--input:#121a24;--idle:#5d6b7a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121a24;--card:#1b2634;--ink:#e6edf5;--mute:#93a3b5;--head:#16304f;--line:#2c3a4d;--input:#121a24;--idle:#5d6b7a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+header{background:var(--head);color:#fff;padding:16px 20px;text-align:center}
+header h1{margin:0;font-size:22px}
+header p{margin:2px 0 0;font-size:13px;opacity:.8}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:280px 1fr}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+h2{margin:0 0 10px;font-size:15px;color:var(--blue)}
+.full{grid-column:1/-1}
+label{display:block;font-size:13px;color:var(--mute);margin-top:8px}
+input,select{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--input);color:var(--ink);font:inherit}
+button{border:0;border-radius:6px;padding:9px 14px;color:#fff;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.b-green{background:var(--green)}.b-blue{background:var(--blue)}.b-orange{background:#c8661a}.b-red{background:var(--red)}.b-grey{background:#6b7a8c}
+.stack{display:grid;gap:6px;margin-top:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.bar select{width:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:var(--head);color:#fff;padding:8px;font-weight:600}
+td{padding:7px 8px;text-align:center;border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.sum div{border:2px solid var(--blue);border-radius:6px;padding:6px;text-align:center;font-size:12px;color:var(--mute)}
+.sum b{display:block;font-size:20px;color:var(--ink)}
+.sum div:nth-child(2){border-color:var(--orange)}.sum div:nth-child(3){border-color:var(--green)}
+#gantt{position:relative;height:100px;min-width:100%}
+.seg{position:absolute;top:10px;height:50px;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid var(--card);border-radius:4px}
+.tick{position:absolute;top:64px;transform:translateX(-50%);font-size:12px;font-weight:700}
+.axis{position:absolute;top:62px;left:20px;height:1px;background:var(--mute)}
+.cursor{position:absolute;top:0;height:62px;border-left:2px dashed var(--red)}
+#status{background:var(--bg);border-radius:6px;padding:8px 10px;font-weight:600;margin-top:8px;font-size:14px}
+#err{color:var(--red);min-height:20px;font-size:13px;margin-top:8px}
+</style>
+</head>
+<body>
+<header><h1>OS Process Schedule Simulator</h1><p>First Come First Served (FCFS), non-preemptive CPU scheduling</p></header>
+<main>
+<section>
+<h2>Process input</h2>
+<label for="pid">Process ID</label><input id="pid" value="P1">
+<label for="at">Arrival time</label><input id="at" type="number" min="0" step="1">
+<label for="bt">Burst time</label><input id="bt" type="number" min="1" step="1">
+<div id="err" role="alert"></div>
+<div class="stack">
+<button class="b-green" id="add">Add Process</button>
+<button class="b-blue" id="sample">Load Sample Data</button>
+</div>
+<table style="margin-top:12px"><thead><tr><th>ID</th><th>AT</th><th>BT</th><th></th></tr></thead><tbody id="plist"></tbody></table>
+</section>
+<section>
+<h2>Scheduling results</h2>
+<div class="scroll"><table><thead><tr><th>Process ID</th><th>Arrival Time</th><th>Burst Time</th><th>Completion Time</th><th>Turnaround Time</th><th>Waiting Time</th></tr></thead><tbody id="rlist"></tbody></table></div>
+<div class="sum"><div>Average waiting time<b id="awt">-</b></div><div>Average turnaround time<b id="atat">-</b></div><div>Total execution time<b id="tot">-</b></div></div>
+</section>
+<section class="full">
+<h2>Gantt chart</h2>
+<div class="scroll"><div id="gantt"></div></div>
+<div id="status">Add processes, then click Calculate Scheduling or Simulate.</div>
+</section>
+<section class="full bar">
+<button class="b-blue" id="calc">Calculate Scheduling</button>
+<button class="b-orange" id="sim">Simulate (Animated)</button>
+<label style="margin:0">Speed</label>
+<select id="speed" aria-label="Simulation speed"><option value="1000">Slow</option><option value="600" selected>Normal</option><option value="200">Fast</option></select>
+<button class="b-red" id="clear">Clear All</button>
+<button class="b-grey" id="exit">Exit</button>
+</section>
+</main>
+<script>
+var procs = [], rows = [], chart = [], total = 0, timer = null, U = 50;
+var COLORS = ["#3498db","#e67e22","#2ecc71","#9b59b6","#e74c3c","#1abc9c","#f39c12","#34495e"];
+var $ = function(id){ return document.getElementById(id); };
+
+// FCFS algorithm (same logic as the Python version)
+function fcfs(list){
+  var ordered = list.slice().sort(function(a,b){ return a.at - b.at; }); // stable sort
+  var clock = 0, out = [], g = [];
+  ordered.forEach(function(p){
+    if (clock < p.at){ g.push({n:"Idle", s:clock, e:p.at}); clock = p.at; } // CPU idle
+    var start = clock, ct = start + p.bt, tat = ct - p.at, wt = tat - p.bt;
+    g.push({n:p.id, s:start, e:ct});
+    out.push({id:p.id, at:p.at, bt:p.bt, start:start, ct:ct, tat:tat, wt:wt});
+    clock = ct;
+  });
+  return {rows:out, chart:g};
+}
+
+function validate(id, at, bt){
+  if (id === "") return "Process ID cannot be empty.";
+  if (procs.some(function(p){ return p.id.toUpperCase() === id.toUpperCase(); })) return "Process ID '" + id + "' already exists.";
+  if (at === "" || !/^-?\d+$/.test(at)) return "Arrival time must be a whole number.";
+  if (+at < 0) return "Arrival time must be zero or greater.";
+  if (bt === "" || !/^-?\d+$/.test(bt)) return "Burst time must be a whole number.";
+  if (+bt <= 0) return "Burst time must be greater than zero.";
+  return null;
+}
+
+function drawInput(){
+  $("plist").innerHTML = "";
+  procs.forEach(function(p, i){
+    var tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + p.id + "</td><td>" + p.at + "</td><td>" + p.bt + "</td>";
+    var td = document.createElement("td"), b = document.createElement("button");
+    b.textContent = "Delete"; b.className = "b-grey"; b.style.padding = "3px 8px";
+    b.onclick = function(){ procs.splice(i,1); resetOutput(); drawInput(); };
+    td.appendChild(b); tr.appendChild(td); $("plist").appendChild(tr);
+  });
+}
+
+function addRow(r){
+  var tr = document.createElement("tr");
+  tr.innerHTML = "<td>"+r.id+"</td><td>"+r.at+"</td><td>"+r.bt+"</td><td>"+r.ct+"</td><td>"+r.tat+"</td><td>"+r.wt+"</td>";
+  $("rlist").appendChild(tr);
+}
+
+function showSummary(){
+  var w = 0, t = 0;
+  rows.forEach(function(r){ w += r.wt; t += r.tat; });
+  $("awt").textContent = (w / rows.length).toFixed(2);
+  $("atat").textContent = (t / rows.length).toFixed(2);
+  $("tot").textContent = total + " units";
+}
+
+function color(name){
+  var i = procs.findIndex(function(p){ return p.id === name; });
+  return name === "Idle" ? getComputedStyle(document.documentElement).getPropertyValue("--idle") : COLORS[i % COLORS.length];
+}
+
+// Draw the Gantt chart up to time t (whole chart when t = total)
+function drawGantt(t){
+  var g = $("gantt"); g.innerHTML = "";
+  g.style.width = (40 + total * U) + "px";
+  var axis = document.createElement("div"); axis.className = "axis"; axis.style.width = (total * U) + "px"; g.appendChild(axis);
+  var shown = {};
+  function tick(x){
+    if (shown[x]) return; shown[x] = 1;
+    var d = document.createElement("div"); d.className = "tick"; d.style.left = (20 + x * U) + "px"; d.textContent = x; g.appendChild(d);
+  }
+  tick(0);
+  chart.forEach(function(c){
+    if (c.s >= t) return;
+    var end = Math.min(c.e, t), d = document.createElement("div");
+    d.className = "seg"; d.textContent = c.n; d.style.background = color(c.n);
+    d.style.left = (20 + c.s * U) + "px"; d.style.width = ((end - c.s) * U) + "px";
+    g.appendChild(d); tick(c.s); tick(end);
+  });
+  if (t < total){ var cur = document.createElement("div"); cur.className = "cursor"; cur.style.left = (20 + t * U) + "px"; g.appendChild(cur); }
+}
+
+function updateStatus(t){
+  if (t >= total){ $("status").textContent = "Time = " + t + "  |  All processes completed."; return; }
+  var run = "Idle";
+  chart.forEach(function(c){ if (c.s <= t && t < c.e) run = c.n; });
+  var q = rows.filter(function(r){ return r.at <= t && t < r.start; }).map(function(r){ return r.id; });
+  $("status").textContent = "Time = " + t + "  |  CPU running: " + run + "  |  Ready queue: " + (q.length ? q.join(" -> ") : "Empty");
+}
+
+function resetOutput(){
+  clearInterval(timer); timer = null;
+  rows = []; chart = []; total = 0;
+  $("rlist").innerHTML = ""; $("gantt").innerHTML = "";
+  ["awt","atat","tot"].forEach(function(i){ $(i).textContent = "-"; });
+  $("status").textContent = "Add processes, then click Calculate Scheduling or Simulate.";
+}
+
+function compute(){
+  clearInterval(timer);
+  if (!procs.length){ $("err").textContent = "Please add at least one process."; return false; }
+  $("err").textContent = "";
+  var res = fcfs(procs); rows = res.rows; chart = res.chart; total = chart[chart.length - 1].e;
+  return true;
+}
+
+$("add").onclick = function(){
+  var id = $("pid").value.trim(), at = $("at").value.trim(), bt = $("bt").value.trim();
+  var e = validate(id, at, bt);
+  if (e){ $("err").textContent = e; return; }
+  $("err").textContent = ""; resetOutput();
+  procs.push({id:id, at:+at, bt:+bt}); drawInput();
+  $("pid").value = "P" + (procs.length + 1); $("at").value = ""; $("bt").value = ""; $("at").focus();
+};
+$("bt").onkeydown = function(e){ if (e.key === "Enter") $("add").onclick(); };
+
+$("sample").onclick = function(){
+  procs = [{id:"P1",at:0,bt:5},{id:"P2",at:1,bt:3},{id:"P3",at:2,bt:2}];
+  resetOutput(); drawInput(); $("err").textContent = ""; $("pid").value = "P4";
+};
+
+$("calc").onclick = function(){
+  resetOutput();
+  if (!compute()) return;
+  rows.forEach(addRow); showSummary(); drawGantt(total);
+  $("status").textContent = "Scheduling complete. Click Simulate to watch it step by step.";
+};
+
+$("sim").onclick = function(){
+  resetOutput();
+  if (!compute()) return;
+  var t = 0;
+  function tickStep(){
+    drawGantt(t); updateStatus(t);
+    rows.forEach(function(r){ if (r.ct === t) addRow(r); }); // process appears when it completes
+    if (t >= total){ clearInterval(timer); timer = null; showSummary(); return; }
+    t++;
+  }
+  tickStep();
+  timer = setInterval(tickStep, +$("speed").value);
+};
+
+$("clear").onclick = function(){
+  procs = []; resetOutput(); drawInput(); $("err").textContent = "";
+  $("pid").value = "P1"; $("at").value = ""; $("bt").value = "";
+};
+$("exit").onclick = function(){
+  resetOutput(); $("status").textContent = "Simulator closed. Refresh the page to start again.";
+};
+</script>
+</body>
+</html>
