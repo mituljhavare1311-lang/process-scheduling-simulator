@@ -1,0 +1,12 @@
+{
+  "name": "process-scheduling-simulator",
+  "version": "1.0.0",
+  "description": "FCFS process scheduling simulator with Gantt chart and animated simulation (static web app)",
+  "private": true,
+  "scripts": {
+    "start": "npx serve public",
+    "dev": "npx serve public"
+  },
+  "keywords": ["operating-systems", "fcfs", "cpu-scheduling", "gantt-chart"],
+  "license": "MIT"
+}
